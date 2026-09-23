@@ -1,0 +1,846 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["prismaSchemaFolder"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// E-COMMERCE ENUMS
+// ==========================================
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum EcomAdminLocation {
+  EXISTING_ADMIN
+  WEBSITE_ADMIN
+}
+
+enum EcomSubadminStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum EcomCustomerStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  BLOCKED
+}
+
+enum EcomAddressType {
+  SHIPPING
+  BILLING
+  BOTH
+}
+
+enum EcomProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum EcomOrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  PACKED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  RETURN_REQUESTED
+  RETURNED
+  REFUND_REQUESTED
+  REFUNDED
+}
+
+enum EcomPaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+}
+
+enum EcomFulfillmentStatus {
+  UNFULFILLED
+  PARTIALLY_FULFILLED
+  FULFILLED
+  RETURNED
+}
+
+enum EcomPaymentMethod {
+  RAZORPAY
+  STRIPE
+  COD
+  WALLET
+  BANK_TRANSFER
+  OTHER
+}
+
+enum EcomPaymentTransactionType {
+  PAYMENT_INITIATED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  REFUND_INITIATED
+  REFUND_SUCCESS
+  REFUND_FAILED
+}
+
+enum EcomRefundDestination {
+  ORIGINAL_PAYMENT_METHOD
+  WALLET
+}
+
+enum EcomRefundStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REJECTED
+}
+
+enum EcomWalletTransactionType {
+  TOPUP
+  ORDER_PAYMENT
+  REFUND_CREDIT
+  ADMIN_ADJUSTMENT
+  CANCELLATION_CREDIT
+}
+
+enum EcomInventoryChangeType {
+  STOCK_IN
+  STOCK_OUT
+  ADJUSTMENT
+  ORDER_RESERVATION
+  ORDER_FULFILLMENT
+  ORDER_CANCELLATION
+  RETURN_RESTOCK
+}
+
+enum EcomTicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum EcomTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum EcomMessageSenderType {
+  CUSTOMER
+  ADMIN
+  SUBADMIN
+  SYSTEM
+}
+
+enum EcomShipmentStatus {
+  LABEL_CREATED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_ATTEMPT
+  RETURNED
+}
+
+// ==========================================
+// MODULE: MULTI-WEBSITE & ADMIN ISOLATION
+// ==========================================
+
+model Website {
+  id           String             @id @default(uuid()) @db.Uuid
+  name         String
+  code         String             @unique
+  domain       String?            @unique
+  status       EcomCustomerStatus @default(ACTIVE)
+  logoUrl      String?            @map("logo_url")
+  supportEmail String?            @map("support_email")
+  supportPhone String?            @map("support_phone")
+  currency     String             @default("INR")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  settings       WebsiteSetting[]
+  subadmins      WebsiteSubadmin[]
+  customers      WebsiteCustomer[]
+  addresses      WebsiteCustomerAddress[]
+  categories     WebsiteCategory[]
+  products       WebsiteProduct[]
+  inventories    WebsiteInventory[]
+  inventoryLogs  WebsiteInventoryLog[]
+  carts          WebsiteCart[]
+  orders         WebsiteOrder[]
+  payments       WebsitePayment[]
+  refunds        WebsiteRefund[]
+  wallets        WebsiteWallet[]
+  supportTickets WebsiteSupportTicket[]
+  shipments      WebsiteShipment[]
+
+  @@map("websites")
+}
+
+model WebsiteSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  websiteId String   @map("website_id") @db.Uuid
+  key       String
+  value     Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([websiteId, key])
+  @@map("website_settings")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String
+  email        String     @unique
+  phone        String?
+  passwordHash String     @map("password_hash")
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  websiteAdminPreference WebsiteAdminPreference?
+
+  @@index([status])
+  @@map("users")
+}
+
+model WebsiteAdminPreference {
+  id                    String            @id @default(uuid()) @db.Uuid
+  userId                String            @unique @map("user_id") @db.Uuid
+  lastLocation          EcomAdminLocation @default(EXISTING_ADMIN) @map("last_location")
+  lastSelectedWebsiteId String?           @map("last_selected_website_id") @db.Uuid
+  updatedAt             DateTime          @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("website_admin_preferences")
+}
+
+model WebsiteSubadmin {
+  id           String             @id @default(uuid()) @db.Uuid
+  websiteId    String             @map("website_id") @db.Uuid
+  name         String
+  email        String
+  phone        String?
+  passwordHash String             @map("password_hash")
+  status       EcomSubadminStatus @default(ACTIVE)
+  lastLoginAt  DateTime?          @map("last_login_at")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([websiteId, email])
+  @@index([websiteId])
+  @@map("website_subadmins")
+}
+
+// ==========================================
+// MODULE: CUSTOMER MANAGEMENT & ADDRESSES
+// ==========================================
+
+model WebsiteCustomer {
+  id           String             @id @default(uuid()) @db.Uuid
+  websiteId    String             @map("website_id") @db.Uuid
+  firstName    String             @map("first_name")
+  lastName     String?            @map("last_name")
+  email        String
+  phone        String?
+  passwordHash String?            @map("password_hash")
+  status       EcomCustomerStatus @default(ACTIVE)
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  website        Website                  @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  addresses      WebsiteCustomerAddress[]
+  carts          WebsiteCart[]
+  orders         WebsiteOrder[]
+  wallet         WebsiteWallet?
+  supportTickets WebsiteSupportTicket[]
+
+  @@unique([websiteId, email])
+  @@index([websiteId])
+  @@map("website_customers")
+}
+
+model WebsiteCustomerAddress {
+  id           String          @id @default(uuid()) @db.Uuid
+  websiteId    String          @map("website_id") @db.Uuid
+  customerId   String          @map("customer_id") @db.Uuid
+  addressType  EcomAddressType @default(BOTH) @map("address_type")
+  isDefault    Boolean         @default(false) @map("is_default")
+  fullName     String          @map("full_name")
+  phone        String
+  addressLine1 String          @map("address_line1")
+  addressLine2 String?         @map("address_line2")
+  city         String
+  state        String
+  postalCode   String          @map("postal_code")
+  country      String          @default("India")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  website  Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customer WebsiteCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([websiteId])
+  @@index([customerId])
+  @@map("website_customer_addresses")
+}
+
+// ==========================================
+// MODULE: PRODUCT CATALOG & VARIATIONS
+// ==========================================
+
+model WebsiteCategory {
+  id             String   @id @default(uuid()) @db.Uuid
+  websiteId      String   @map("website_id") @db.Uuid
+  parentId       String?  @map("parent_id") @db.Uuid
+  name           String
+  slug           String
+  description    String?
+  imageUrl       String?  @map("image_url")
+  sortOrder      Int      @default(0) @map("sort_order")
+  isVisible      Boolean  @default(true) @map("is_visible")
+  seoTitle       String?  @map("seo_title")
+  seoDescription String?  @map("seo_description")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  website  Website           @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  parent   WebsiteCategory?  @relation("WebsiteCategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  children WebsiteCategory[] @relation("WebsiteCategoryHierarchy")
+  products WebsiteProduct[]
+
+  @@unique([websiteId, slug])
+  @@index([websiteId])
+  @@map("website_categories")
+}
+
+model WebsiteProduct {
+  id             String            @id @default(uuid()) @db.Uuid
+  websiteId      String            @map("website_id") @db.Uuid
+  categoryId     String?           @map("category_id") @db.Uuid
+  title          String
+  slug           String
+  description    String?
+  specifications Json?
+  brand          String?
+  tags           Json?
+  basePrice      Decimal           @default(0.00) @map("base_price") @db.Decimal(12, 2)
+  compareAtPrice Decimal?          @map("compare_at_price") @db.Decimal(12, 2)
+  sku            String?
+  barcode        String?
+  status         EcomProductStatus @default(DRAFT)
+  isVisible      Boolean           @default(true) @map("is_visible")
+  isFeatured     Boolean           @default(false) @map("is_featured")
+  seoTitle       String?           @map("seo_title")
+  seoDescription String?           @map("seo_description")
+  canonicalUrl   String?           @map("canonical_url")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  website     Website                 @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  category    WebsiteCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  images      WebsiteProductImage[]
+  options     WebsiteProductOption[]
+  variants    WebsiteProductVariant[]
+  inventories WebsiteInventory[]
+  cartItems   WebsiteCartItem[]
+  orderItems  WebsiteOrderItem[]
+
+  @@unique([websiteId, slug])
+  @@index([websiteId, status])
+  @@index([categoryId])
+  @@map("website_products")
+}
+
+model WebsiteProductImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  url       String
+  imageKey  String?  @map("image_key")
+  altText   String?  @map("alt_text")
+  sortOrder Int      @default(0) @map("sort_order")
+  isPrimary Boolean  @default(false) @map("is_primary")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  product WebsiteProduct @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([productId])
+  @@map("website_product_images")
+}
+
+model WebsiteProductOption {
+  id        String @id @default(uuid()) @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  name      String
+  position  Int    @default(0)
+
+  product WebsiteProduct              @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  values  WebsiteProductOptionValue[]
+
+  @@unique([productId, name])
+  @@map("website_product_options")
+}
+
+model WebsiteProductOptionValue {
+  id       String @id @default(uuid()) @db.Uuid
+  optionId String @map("option_id") @db.Uuid
+  value    String
+  position Int    @default(0)
+
+  option WebsiteProductOption @relation(fields: [optionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([optionId, value])
+  @@map("website_product_option_values")
+}
+
+model WebsiteProductVariant {
+  id             String   @id @default(uuid()) @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  title          String
+  sku            String   @map("sku")
+  barcode        String?
+  price          Decimal  @map("price") @db.Decimal(12, 2)
+  compareAtPrice Decimal? @map("compare_at_price") @db.Decimal(12, 2)
+  costPrice      Decimal? @map("cost_price") @db.Decimal(12, 2)
+  weight         Float?
+  imageUrl       String?  @map("image_url")
+  optionValues   Json     @map("option_values")
+  isAvailable    Boolean  @default(true) @map("is_available")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  product    WebsiteProduct     @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  inventory  WebsiteInventory?
+  cartItems  WebsiteCartItem[]
+  orderItems WebsiteOrderItem[]
+
+  @@unique([productId, sku])
+  @@index([productId])
+  @@map("website_product_variants")
+}
+
+// ==========================================
+// MODULE: INVENTORY MANAGEMENT
+// ==========================================
+
+model WebsiteInventory {
+  id                String   @id @default(uuid()) @db.Uuid
+  websiteId         String   @map("website_id") @db.Uuid
+  productId         String   @map("product_id") @db.Uuid
+  variantId         String?  @unique @map("variant_id") @db.Uuid
+  quantity          Int      @default(0)
+  lowStockThreshold Int      @default(5) @map("low_stock_threshold")
+  trackQuantity     Boolean  @default(true) @map("track_quantity")
+  allowBackorder    Boolean  @default(false) @map("allow_backorder")
+  backorderLimit    Int?     @default(10) @map("backorder_limit")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  website Website                @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  product WebsiteProduct         @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  variant WebsiteProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  logs WebsiteInventoryLog[]
+
+  @@unique([productId, variantId])
+  @@index([websiteId])
+  @@map("website_inventories")
+}
+
+model WebsiteInventoryLog {
+  id               String                  @id @default(uuid()) @db.Uuid
+  websiteId        String                  @map("website_id") @db.Uuid
+  inventoryId      String                  @map("inventory_id") @db.Uuid
+  changeType       EcomInventoryChangeType @map("change_type")
+  quantityDelta    Int                     @map("quantity_delta")
+  quantityAfter    Int                     @map("quantity_after")
+  referenceOrderId String?                 @map("reference_order_id") @db.Uuid
+  note             String?
+  createdById      String?                 @map("created_by_id") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at")
+
+  website        Website          @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  inventory      WebsiteInventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  referenceOrder WebsiteOrder?    @relation(fields: [referenceOrderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([inventoryId, createdAt])
+  @@map("website_inventory_logs")
+}
+
+// ==========================================
+// MODULE: CART & GUEST SHOPPING
+// ==========================================
+
+model WebsiteCart {
+  id         String   @id @default(uuid()) @db.Uuid
+  websiteId  String   @map("website_id") @db.Uuid
+  customerId String?  @map("customer_id") @db.Uuid
+  guestToken String?  @map("guest_token")
+  couponCode String?  @map("coupon_code")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  website  Website           @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customer WebsiteCustomer?  @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  items    WebsiteCartItem[]
+
+  @@index([websiteId, guestToken])
+  @@index([websiteId, customerId])
+  @@map("website_carts")
+}
+
+model WebsiteCartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  cartId    String   @map("cart_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  variantId String?  @map("variant_id") @db.Uuid
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  cart    WebsiteCart            @relation(fields: [cartId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  product WebsiteProduct         @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  variant WebsiteProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([cartId, productId, variantId])
+  @@index([cartId])
+  @@map("website_cart_items")
+}
+
+// ==========================================
+// MODULE: ORDERS & HISTORICAL SNAPSHOTS
+// ==========================================
+
+model WebsiteOrder {
+  id                String                @id @default(uuid()) @db.Uuid
+  websiteId         String                @map("website_id") @db.Uuid
+  orderNumber       String                @map("order_number")
+  customerId        String?               @map("customer_id") @db.Uuid
+  customerEmail     String                @map("customer_email")
+  customerPhone     String                @map("customer_phone")
+  status            EcomOrderStatus       @default(PENDING)
+  paymentStatus     EcomPaymentStatus     @default(PENDING) @map("payment_status")
+  fulfillmentStatus EcomFulfillmentStatus @default(UNFULFILLED) @map("fulfillment_status")
+  subtotalAmount    Decimal               @map("subtotal_amount") @db.Decimal(12, 2)
+  discountAmount    Decimal               @default(0.00) @map("discount_amount") @db.Decimal(12, 2)
+  taxAmount         Decimal               @default(0.00) @map("tax_amount") @db.Decimal(12, 2)
+  shippingAmount    Decimal               @default(0.00) @map("shipping_amount") @db.Decimal(12, 2)
+  walletAmountUsed  Decimal               @default(0.00) @map("wallet_amount_used") @db.Decimal(12, 2)
+  totalAmount       Decimal               @map("total_amount") @db.Decimal(12, 2)
+  currency          String                @default("INR")
+  notes             String?
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+
+  website            Website                     @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customer           WebsiteCustomer?            @relation(fields: [customerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  items              WebsiteOrderItem[]
+  addresses          WebsiteOrderAddress[]
+  statusHistory      WebsiteOrderStatusHistory[]
+  payments           WebsitePayment[]
+  refunds            WebsiteRefund[]
+  shipments          WebsiteShipment[]
+  walletTransactions WebsiteWalletTransaction[]
+  inventoryLogs      WebsiteInventoryLog[]
+  supportTickets     WebsiteSupportTicket[]
+
+  @@unique([websiteId, orderNumber])
+  @@index([websiteId, status])
+  @@index([customerId])
+  @@map("website_orders")
+}
+
+model WebsiteOrderItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  orderId      String   @map("order_id") @db.Uuid
+  productId    String?  @map("product_id") @db.Uuid
+  variantId    String?  @map("variant_id") @db.Uuid
+  productName  String   @map("product_name")
+  variantTitle String?  @map("variant_title")
+  sku          String?
+  price        Decimal  @db.Decimal(12, 2)
+  quantity     Int
+  totalAmount  Decimal  @map("total_amount") @db.Decimal(12, 2)
+  snapshotData Json     @map("snapshot_data")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  order   WebsiteOrder           @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  product WebsiteProduct?        @relation(fields: [productId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  variant WebsiteProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([orderId])
+  @@map("website_order_items")
+}
+
+model WebsiteOrderAddress {
+  id           String          @id @default(uuid()) @db.Uuid
+  orderId      String          @map("order_id") @db.Uuid
+  addressType  EcomAddressType @map("address_type")
+  fullName     String          @map("full_name")
+  phone        String
+  addressLine1 String          @map("address_line1")
+  addressLine2 String?         @map("address_line2")
+  city         String
+  state        String
+  postalCode   String          @map("postal_code")
+  country      String          @default("India")
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  order WebsiteOrder @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([orderId])
+  @@map("website_order_addresses")
+}
+
+model WebsiteOrderStatusHistory {
+  id            String           @id @default(uuid()) @db.Uuid
+  orderId       String           @map("order_id") @db.Uuid
+  fromStatus    EcomOrderStatus? @map("from_status")
+  toStatus      EcomOrderStatus  @map("to_status")
+  changedByRole String           @map("changed_by_role")
+  changedById   String?          @map("changed_by_id") @db.Uuid
+  remarks       String?
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  order WebsiteOrder @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("website_order_status_histories")
+}
+
+// ==========================================
+// MODULE: PAYMENTS & REFUNDS
+// ==========================================
+
+model WebsitePayment {
+  id               String            @id @default(uuid()) @db.Uuid
+  websiteId        String            @map("website_id") @db.Uuid
+  orderId          String            @map("order_id") @db.Uuid
+  paymentMethod    EcomPaymentMethod @map("payment_method")
+  amount           Decimal           @db.Decimal(12, 2)
+  currency         String            @default("INR")
+  status           EcomPaymentStatus @default(PENDING)
+  gatewayName      String?           @map("gateway_name")
+  gatewayOrderId   String?           @map("gateway_order_id")
+  gatewayPaymentId String?           @map("gateway_payment_id")
+  gatewaySignature String?           @map("gateway_signature")
+  errorMessage     String?           @map("error_message")
+  metadata         Json?
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  website Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  order   WebsiteOrder @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  transactions WebsitePaymentTransaction[]
+  refunds      WebsiteRefund[]
+
+  @@index([websiteId])
+  @@index([orderId])
+  @@map("website_payments")
+}
+
+model WebsitePaymentTransaction {
+  id                   String                     @id @default(uuid()) @db.Uuid
+  paymentId            String                     @map("payment_id") @db.Uuid
+  transactionType      EcomPaymentTransactionType @map("transaction_type")
+  gatewayTransactionId String?                    @map("gateway_transaction_id")
+  amount               Decimal                    @db.Decimal(12, 2)
+  status               String
+  payload              Json?
+  createdAt            DateTime                   @default(now()) @map("created_at")
+
+  payment WebsitePayment @relation(fields: [paymentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([paymentId])
+  @@map("website_payment_transactions")
+}
+
+model WebsiteRefund {
+  id                String                @id @default(uuid()) @db.Uuid
+  websiteId         String                @map("website_id") @db.Uuid
+  orderId           String                @map("order_id") @db.Uuid
+  paymentId         String?               @map("payment_id") @db.Uuid
+  refundNumber      String                @map("refund_number")
+  amount            Decimal               @db.Decimal(12, 2)
+  reason            String
+  refundDestination EcomRefundDestination @map("refund_destination")
+  status            EcomRefundStatus      @default(PENDING)
+  gatewayRefundId   String?               @map("gateway_refund_id")
+  processedBy       String?               @map("processed_by") @db.Uuid
+  approvedAt        DateTime?             @map("approved_at")
+  completedAt       DateTime?             @map("completed_at")
+  metadata          Json?
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+
+  website Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  order   WebsiteOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  payment WebsitePayment? @relation(fields: [paymentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  walletTransactions WebsiteWalletTransaction[]
+
+  @@unique([websiteId, refundNumber])
+  @@index([websiteId])
+  @@index([orderId])
+  @@map("website_refunds")
+}
+
+// ==========================================
+// MODULE: CUSTOMER WALLET
+// ==========================================
+
+model WebsiteWallet {
+  id            String    @id @default(uuid()) @db.Uuid
+  websiteId     String    @map("website_id") @db.Uuid
+  customerId    String    @unique @map("customer_id") @db.Uuid
+  balance       Decimal   @default(0.00) @db.Decimal(12, 2)
+  currency      String    @default("INR")
+  isBlocked     Boolean   @default(false) @map("is_blocked")
+  blockedReason String?   @map("blocked_reason")
+  blockedAt     DateTime? @map("blocked_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  website  Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customer WebsiteCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  transactions WebsiteWalletTransaction[]
+
+  @@unique([websiteId, customerId])
+  @@index([websiteId])
+  @@map("website_wallets")
+}
+
+model WebsiteWalletTransaction {
+  id                String                    @id @default(uuid()) @db.Uuid
+  walletId          String                    @map("wallet_id") @db.Uuid
+  transactionType   EcomWalletTransactionType @map("transaction_type")
+  amount            Decimal                   @db.Decimal(12, 2)
+  balanceBefore     Decimal                   @map("balance_before") @db.Decimal(12, 2)
+  balanceAfter      Decimal                   @map("balance_after") @db.Decimal(12, 2)
+  referenceOrderId  String?                   @map("reference_order_id") @db.Uuid
+  referenceRefundId String?                   @map("reference_refund_id") @db.Uuid
+  description       String?
+  metadata          Json?
+  createdAt         DateTime                  @default(now()) @map("created_at")
+
+  wallet          WebsiteWallet  @relation(fields: [walletId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  referenceOrder  WebsiteOrder?  @relation(fields: [referenceOrderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  referenceRefund WebsiteRefund? @relation(fields: [referenceRefundId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([walletId, createdAt])
+  @@map("website_wallet_transactions")
+}
+
+// ==========================================
+// MODULE: CUSTOMER SUPPORT
+// ==========================================
+
+model WebsiteSupportTicket {
+  id           String             @id @default(uuid()) @db.Uuid
+  websiteId    String             @map("website_id") @db.Uuid
+  ticketNumber String             @map("ticket_number")
+  customerId   String             @map("customer_id") @db.Uuid
+  orderId      String?            @map("order_id") @db.Uuid
+  subject      String
+  category     String?
+  priority     EcomTicketPriority @default(MEDIUM)
+  status       EcomTicketStatus   @default(OPEN)
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  website  Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customer WebsiteCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  order    WebsiteOrder?   @relation(fields: [orderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  messages WebsiteSupportMessage[]
+
+  @@unique([websiteId, ticketNumber])
+  @@index([websiteId, status])
+  @@index([customerId])
+  @@map("website_support_tickets")
+}
+
+model WebsiteSupportMessage {
+  id          String                @id @default(uuid()) @db.Uuid
+  ticketId    String                @map("ticket_id") @db.Uuid
+  senderType  EcomMessageSenderType @map("sender_type")
+  senderId    String?               @map("sender_id") @db.Uuid
+  message     String
+  attachments Json?
+  createdAt   DateTime              @default(now()) @map("created_at")
+
+  ticket WebsiteSupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("website_support_messages")
+}
+
+// ==========================================
+// MODULE: DELIVERY & TRACKING
+// ==========================================
+
+model WebsiteShipment {
+  id             String             @id @default(uuid()) @db.Uuid
+  websiteId      String             @map("website_id") @db.Uuid
+  orderId        String             @map("order_id") @db.Uuid
+  carrierName    String             @map("carrier_name")
+  trackingNumber String?            @map("tracking_number")
+  trackingUrl    String?            @map("tracking_url")
+  shippingMethod String?            @map("shipping_method")
+  shippingCost   Decimal?           @map("shipping_cost") @db.Decimal(12, 2)
+  status         EcomShipmentStatus @default(LABEL_CREATED)
+  shippedAt      DateTime?          @map("shipped_at")
+  deliveredAt    DateTime?          @map("delivered_at")
+  metadata       Json?
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  website Website      @relation(fields: [websiteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  order   WebsiteOrder @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  trackings WebsiteShipmentTracking[]
+
+  @@index([websiteId])
+  @@index([orderId])
+  @@map("website_shipments")
+}
+
+model WebsiteShipmentTracking {
+  id             String             @id @default(uuid()) @db.Uuid
+  shipmentId     String             @map("shipment_id") @db.Uuid
+  status         EcomShipmentStatus
+  location       String?
+  description    String?
+  eventTimestamp DateTime           @map("event_timestamp")
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  shipment WebsiteShipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([shipmentId])
+  @@map("website_shipment_trackings")
+}

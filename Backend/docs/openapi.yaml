@@ -1,0 +1,398 @@
+openapi: 3.0.3
+info:
+  title: PD Checker API
+  version: 0.1.0
+  description: |
+    Backend API for the PD Checker mobile app and admin panel.
+
+    Consistent response envelope:
+    - Success: `{ "success": true, "data": { ... } }`
+    - Error: `{ "success": false, "error": { "code": "...", "message": "...", "details": ... } }`
+
+    Seed accounts (local):
+    - Admin: `admin@yopmail.com` / `String@123`
+    - Distributor: `distributer@yopmail.com` / `String@123`
+  contact:
+    name: PD Checker Backend Team
+    email: backend@pdchecker.local
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local development
+
+tags:
+  - name: Health
+    description: Service liveness and dependency checks
+  - name: Auth
+    description: Login, token refresh, password reset, and current user profile
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      operationId: getHealth
+      description: Returns API liveness and PostgreSQL connectivity.
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthSuccess'
+              example:
+                success: true
+                data:
+                  status: ok
+                  database: connected
+                  timestamp: '2026-07-01T10:30:00.000Z'
+                  version: '0.1.0'
+        '503':
+          description: Database disconnected
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  status: degraded
+                  database: disconnected
+                  timestamp: '2026-07-01T10:30:00.000Z'
+                  version: '0.1.0'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      operationId: login
+      description: Authenticate with email and password. Returns access and refresh tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+            example:
+              email: admin@yopmail.com
+              password: String@123
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensSuccess'
+              example:
+                success: true
+                data:
+                  accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example
+                  refreshToken: a12b61c1f76daf7149b54c28ee3496938bd3f129940daacde8e97915362ee1fa
+                  expiresIn: 15m
+                  user:
+                    id: 03b90244-cd3a-40a2-b42b-8bfb402e99ef
+                    email: admin@yopmail.com
+                    firstName: System
+                    lastName: Admin
+                    role: ADMIN
+                    permissions:
+                      - users:manage
+                      - distributors:manage
+                      - orders:manage
+        '400':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  details:
+                    fieldErrors:
+                      email: [Invalid email]
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid email or password
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+            example:
+              refreshToken: a12b61c1f76daf7149b54c28ee3496938bd3f129940daacde8e97915362ee1fa
+      responses:
+        '200':
+          description: New token pair issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensSuccess'
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: INVALID_REFRESH_TOKEN
+                  message: Invalid or expired refresh token
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+            example:
+              refreshToken: a12b61c1f76daf7149b54c28ee3496938bd3f129940daacde8e97915362ee1fa
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  loggedOut: true
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Forgot password
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+            example:
+              email: admin@yopmail.com
+      responses:
+        '200':
+          description: Generic success (devResetToken only in development)
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  message: If an account exists for this email, a reset link has been sent.
+                  devResetToken: 3f8a9c2b1d4e5f678901234567890abcdef1234567890abcdef1234567890ab
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+            example:
+              token: 3f8a9c2b1d4e5f678901234567890abcdef1234567890abcdef1234567890ab
+              password: NewSecure@Pass99
+      responses:
+        '200':
+          description: Password reset
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  message: Password has been reset successfully.
+        '400':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: INVALID_RESET_TOKEN
+                  message: Invalid or expired reset token
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user profile
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user profile
+          content:
+            application/json:
+              examples:
+                admin:
+                  summary: Admin user
+                  value:
+                    success: true
+                    data:
+                      id: 03b90244-cd3a-40a2-b42b-8bfb402e99ef
+                      email: admin@yopmail.com
+                      firstName: System
+                      lastName: Admin
+                      status: ACTIVE
+                      role: ADMIN
+                      permissions: [users:manage, distributors:manage]
+                      distributor: null
+                distributor:
+                  summary: Distributor user
+                  value:
+                    success: true
+                    data:
+                      id: f1e2d3c4-b5a6-7890-1234-567890abcdef
+                      email: distributer@yopmail.com
+                      firstName: Demo
+                      lastName: Distributor
+                      status: ACTIVE
+                      role: DISTRIBUTOR
+                      permissions: [measurements:create, measurements:read_own, profile:manage]
+                      distributor:
+                        id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                        storeName: Demo Optical Store
+                        mobile: '+919999999999'
+                        salesChannel: retail
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                error:
+                  code: UNAUTHORIZED
+                  message: Invalid or expired access token
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token from /auth/login or /auth/refresh
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details: {}
+
+    HealthSuccess:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            status:
+              type: string
+            database:
+              type: string
+            timestamp:
+              type: string
+              format: date-time
+            version:
+              type: string
+
+    AuthTokensSuccess:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            accessToken:
+              type: string
+            refreshToken:
+              type: string
+            expiresIn:
+              type: string
+            user:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                email:
+                  type: string
+                firstName:
+                  type: string
+                lastName:
+                  type: string
+                role:
+                  type: string
+                permissions:
+                  type: array
+                  items:
+                    type: string
