@@ -32,7 +32,8 @@ export function WebsiteProvider({ children }: { children: React.ReactNode }) {
       setWebsites(list);
 
       // Restore active website selection
-      const savedWebsiteId = localStorage.getItem('active_website_id');
+      const userWebsiteId = (user as any)?.websiteId;
+      const savedWebsiteId = userWebsiteId || localStorage.getItem('active_website_id');
       if (savedWebsiteId) {
         const found = list.find((w) => w.id === savedWebsiteId);
         if (found) {
@@ -72,7 +73,8 @@ export function WebsiteProvider({ children }: { children: React.ReactNode }) {
         if (isMounted) {
           setWebsites(list);
 
-          const savedWebsiteId = localStorage.getItem('active_website_id');
+          const userWebsiteId = (user as any)?.websiteId;
+          const savedWebsiteId = userWebsiteId || localStorage.getItem('active_website_id');
           if (savedWebsiteId) {
             const found = list.find((w) => w.id === savedWebsiteId);
             if (found) {
