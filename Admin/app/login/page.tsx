@@ -59,61 +59,11 @@ export default function LoginPage() {
     }
   }, [])
 
-  const handleRedirect = async (userType: string, perms: string[]) => {
-    if (userType === 'WEBSITE_SUBADMIN') {
-      router.push('/website-admin');
-      return;
+  const handleRedirect = async (userType?: string, perms?: string[]) => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("active_location", "WEBSITE_ADMIN");
     }
-
-    if (userType === 'ADMIN') {
-      const savedLocation = typeof window !== 'undefined' ? localStorage.getItem('active_location') : null;
-      if (savedLocation === 'WEBSITE_ADMIN') {
-        router.push('/website-admin');
-        return;
-      }
-      try {
-        const pref = await websiteAdminApi.getAdminPreference();
-        if (pref?.lastLocation === 'WEBSITE_ADMIN') {
-          if (typeof window !== 'undefined') localStorage.setItem('active_location', 'WEBSITE_ADMIN');
-          router.push('/website-admin');
-          return;
-        }
-      } catch (e) {
-        // fallback
-      }
-      router.push('/dashboard');
-      return;
-    }
-
-    const hasPerm = (requiredPermission: string): boolean => {
-      if (perms.includes(requiredPermission)) return true;
-      const parts = requiredPermission.split('.');
-      if (parts.length > 0) {
-        const moduleName = parts[0];
-        if (perms.includes(`${moduleName}.full_access`)) return true;
-      }
-      return false;
-    };
-
-    const routes = [
-      { perm: 'dashboard.view', path: '/dashboard' },
-      { perm: 'users.view', path: '/dashboard/team' },
-      { perm: 'roles.view', path: '/dashboard/roles' },
-      { perm: 'distributors.view', path: '/dashboard/distributors' },
-      { perm: 'measurements.view', path: '/dashboard/measurements' },
-      { perm: 'products.view', path: '/dashboard/products' },
-      { perm: 'reports.view', path: '/dashboard/reports' },
-      { perm: 'fields.view', path: '/dashboard/fields' },
-    ];
-
-    for (const route of routes) {
-      if (hasPerm(route.perm)) {
-        router.push(route.path);
-        return;
-      }
-    }
-
-    router.push('/dashboard');
+    router.push("/website-admin");
   };
 
   useEffect(() => {

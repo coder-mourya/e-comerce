@@ -128,7 +128,7 @@ export function ChangePasswordModal({ open, onOpenChange }: ChangePasswordModalP
         }
         resetForm()
         onOpenChange(false)
-        router.push("/dashboard")
+        router.push("/website-admin")
       } else {
         setError(response.message || "Failed to update password")
       }

@@ -49,6 +49,9 @@ interface MeasurementRow {
 
 export default function DashboardPage() {
   const router = useRouter()
+  useEffect(() => {
+    router.replace('/website-admin');
+  }, [router]);
   const { hasPermission, userType, permissions, user } = usePermission()
   const isAdmin = userType === 'ADMIN' || user?.userType === 'ADMIN'
 

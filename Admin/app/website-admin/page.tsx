@@ -107,10 +107,12 @@ export default function WebsiteAdminDashboard() {
           <h1 className="text-3xl font-extrabold text-white tracking-tight mb-2">
             {activeWebsite.name}
           </h1>
-          <p className="text-indigo-200 text-sm leading-relaxed mb-4">
+          {/*   <p className="text-indigo-200 text-sm leading-relaxed mb-4">
             Website Code: <code className="bg-white/10 px-2 py-0.5 rounded text-white font-mono">{activeWebsite.code}</code>
             {activeWebsite.domain && <span className="ml-3">Domain: <span className="underline">{activeWebsite.domain}</span></span>}
           </p>
+
+          */}
         </div>
         <div className="absolute right-0 bottom-0 opacity-10 translate-x-10 translate-y-10 pointer-events-none">
           <Globe className="h-96 w-96 text-white" />

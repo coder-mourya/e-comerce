@@ -78,7 +78,7 @@ function AccessDeniedView() {
           <Button variant="outline" className="flex-1" onClick={() => router.back()}>
             Go Back
           </Button>
-          <Button className="flex-1" onClick={() => router.push('/dashboard')}>
+          <Button className="flex-1" onClick={() => router.push('/website-admin')}>
             Dashboard
           </Button>
         </div>

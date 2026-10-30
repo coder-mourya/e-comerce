@@ -22,7 +22,7 @@ export default function PermissionDenied() {
           </p>
         </div>
         <div className="pt-2 w-full">
-          <Button className="w-full" onClick={() => router.push('/dashboard')}>
+          <Button className="w-full" onClick={() => router.push('/website-admin')}>
             Back to Dashboard
           </Button>
         </div>

@@ -79,8 +79,8 @@ export function WebsiteAdminSidebar({
         </div>
       </div>
 
-      {/* Switch Location Banner for Main Admin */}
-      {!isSubadmin && (
+      {/* Switch Location Banner for Main Admin - Commented out */}
+      {/* {!isSubadmin && (
         <div className="p-3 border-b border-slate-800/80">
           <button
             onClick={handleSwitchToExistingAdmin}
@@ -92,7 +92,7 @@ export function WebsiteAdminSidebar({
             {!collapsed && <span>Existing Admin</span>}
           </button>
         </div>
-      )}
+      )} */}
 
       {/* Navigation List */}
       <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">

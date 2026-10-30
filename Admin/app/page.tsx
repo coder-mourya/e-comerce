@@ -10,7 +10,7 @@ export default function Home() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.push("/dashboard")
+      router.push("/website-admin")
     } else {
       router.push("/login")
     }
