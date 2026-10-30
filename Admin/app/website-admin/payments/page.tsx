@@ -347,93 +347,96 @@ export default function WebsiteAdminPaymentsPage() {
             <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-500" />
             Fetching complete audit log...
           </div>
-        ) : (
-          <div className="space-y-5">
-            {/* Payment Summary Banner */}
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <span className="text-slate-400 block font-medium">Order Number</span>
-                <strong className="text-sm font-bold text-slate-800">
-                  {singlePaymentData.payment.order?.orderNumber}
-                </strong>
+        ) : (() => {
+          const payment = (singlePaymentData as any)?.payment || singlePaymentData;
+          return (
+            <div className="space-y-5">
+              {/* Payment Summary Banner */}
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-400 block font-medium">Order Number</span>
+                  <strong className="text-sm font-bold text-slate-800">
+                    {payment?.order?.orderNumber || 'N/A'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block font-medium">Amount & Currency</span>
+                  <strong className="text-sm font-bold text-emerald-600">
+                    ₹{payment?.amount} {payment?.currency}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block font-medium">Gateway Order ID</span>
+                  <span className="font-mono text-slate-700">
+                    {payment?.gatewayOrderId || 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block font-medium">Gateway Payment ID</span>
+                  <span className="font-mono text-slate-700">
+                    {payment?.gatewayPaymentId || 'N/A'}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-400 block font-medium">Amount & Currency</span>
-                <strong className="text-sm font-bold text-emerald-600">
-                  ₹{singlePaymentData.payment.amount} {singlePaymentData.payment.currency}
-                </strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block font-medium">Gateway Order ID</span>
-                <span className="font-mono text-slate-700">
-                  {singlePaymentData.payment.gatewayOrderId || 'N/A'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block font-medium">Gateway Payment ID</span>
-                <span className="font-mono text-slate-700">
-                  {singlePaymentData.payment.gatewayPaymentId || 'N/A'}
-                </span>
-              </div>
-            </div>
 
-            {/* Transactions Timeline / Audit Table */}
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Transaction History ({singlePaymentData.payment.transactions?.length || 0} events)
-              </h4>
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                    <tr>
-                      <th className="p-2.5">Event Type</th>
-                      <th className="p-2.5">Amount</th>
-                      <th className="p-2.5">Status</th>
-                      <th className="p-2.5">Timestamp</th>
-                      <th className="p-2.5 text-right">Payload</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(singlePaymentData.payment.transactions || []).map((tx) => (
-                      <tr key={tx.id} className="hover:bg-slate-50">
-                        <td className="p-2.5 font-mono font-semibold text-slate-800">
-                          {tx.transactionType}
-                        </td>
-                        <td className="p-2.5 font-bold text-slate-900">
-                          ₹{tx.amount}
-                        </td>
-                        <td className="p-2.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            tx.status === 'PAID' || tx.status === 'SUCCESS'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : tx.status === 'FAILED'
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {tx.status}
-                          </span>
-                        </td>
-                        <td className="p-2.5 text-slate-500">
-                          {new Date(tx.createdAt).toLocaleString()}
-                        </td>
-                        <td className="p-2.5 text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenJsonModal(tx)}
-                            className="text-[10px] h-7 px-2 font-semibold"
-                          >
-                            <FileText className="w-3 h-3 mr-1" /> Raw JSON
-                          </Button>
-                        </td>
+              {/* Transactions Timeline / Audit Table */}
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Transaction History ({payment?.transactions?.length || 0} events)
+                </h4>
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                      <tr>
+                        <th className="p-2.5">Event Type</th>
+                        <th className="p-2.5">Amount</th>
+                        <th className="p-2.5">Status</th>
+                        <th className="p-2.5">Timestamp</th>
+                        <th className="p-2.5 text-right">Payload</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(payment?.transactions || []).map((tx: any) => (
+                        <tr key={tx.id} className="hover:bg-slate-50">
+                          <td className="p-2.5 font-mono font-semibold text-slate-800">
+                            {tx.transactionType}
+                          </td>
+                          <td className="p-2.5 font-bold text-slate-900">
+                            ₹{tx.amount}
+                          </td>
+                          <td className="p-2.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              tx.status === 'PAID' || tx.status === 'SUCCESS'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : tx.status === 'FAILED'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {tx.status}
+                            </span>
+                          </td>
+                          <td className="p-2.5 text-slate-500">
+                            {new Date(tx.createdAt).toLocaleString()}
+                          </td>
+                          <td className="p-2.5 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenJsonModal(tx)}
+                              className="text-[10px] h-7 px-2 font-semibold"
+                            >
+                              <FileText className="w-3 h-3 mr-1" /> Raw JSON
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </AppModal>
 
       {/* Raw JSON Audit Modal */}

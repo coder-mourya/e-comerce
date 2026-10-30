@@ -232,5 +232,5 @@ export async function getAdminPaymentById(app: FastifyInstance, paymentId: strin
     throw new AppError('NOT_FOUND', `Payment record ${paymentId} not found`, 404);
   }
 
-  return payment;
+  return { payment };
 }

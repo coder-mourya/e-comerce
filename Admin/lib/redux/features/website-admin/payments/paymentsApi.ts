@@ -75,7 +75,11 @@ export const websiteAdminPaymentsApi = baseApi.injectEndpoints({
         url: '/website-admin/payments',
         params,
       }),
-      transformResponse: (res: any) => res.data || res,
+      transformResponse: (res: any) => {
+        const payload = res?.data !== undefined ? res.data : res;
+        if (payload?.payment) return payload;
+        return { payment: payload };
+      },
       providesTags: ['WebsitePayment'],
     }),
 
