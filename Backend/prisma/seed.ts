@@ -21,8 +21,10 @@ import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
-const ADMIN_EMAIL = 'admin@appadvent.com';
-const ADMIN_PASSWORD = 'String@123';
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@appadvent.com';
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'String@123';
+const SUBADMIN_PASSWORD = process.env.SEED_SUBADMIN_PASSWORD || 'Admin@123';
+const CUSTOMER_PASSWORD = process.env.SEED_CUSTOMER_PASSWORD || 'Secret@123';
 
 async function main() {
   console.log('Seeding e-commerce database with common e-commerce dummy data...');
@@ -97,7 +99,7 @@ async function main() {
   });
 
   // 4. Create Default Website Subadmin
-  const subadminPasswordHash = await bcrypt.hash('Admin@123', 10);
+  const subadminPasswordHash = await bcrypt.hash(SUBADMIN_PASSWORD, 10);
   const subadmin = await prisma.websiteSubadmin.upsert({
     where: {
       websiteId_email: {
@@ -894,7 +896,7 @@ async function main() {
   console.log(`  ✓ E-Commerce Products, Variants & Inventories Seeded`);
 
   // 8. Seed Customers & Addresses
-  const customerPasswordHash = await bcrypt.hash('Secret@123', 10);
+  const customerPasswordHash = await bcrypt.hash(CUSTOMER_PASSWORD, 10);
   const customersData = [
     {
       firstName: 'Rahul',
